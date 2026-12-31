@@ -148,14 +148,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        # macOS runs in the non-blocking integration-tests-macos job below.
+        os: [windows-latest, ubuntu-latest]
         browser: [chromium, firefox, webkit]
         exclude:
           # Safari isn't available on Windows.
           - os: windows-latest
             browser: webkit
 
-    steps:
+    steps: &integration-test-steps
       - uses: actions/checkout@v7
 
       - name: Set up Node.js environment
@@ -195,6 +196,20 @@ jobs:
             artifacts/logs/
             TestResults/
           if-no-files-found: ignore
+
+  # GitHub-hosted macOS runners are often unavailable ("not acquired ... capacity constraints").
+  # Keep macOS coverage, but outside the integration-tests gate, so it can't block a PR or deploy.
+  integration-tests-macos:
+    name: integration-tests (${{ matrix.os }}, ${{ matrix.browser }}, non-blocking)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+        browser: [chromium, firefox, webkit]
+    steps: *integration-test-steps
 
   integration-tests:
     # Single status check for the whole matrix, used by required checks and deploy-development.
