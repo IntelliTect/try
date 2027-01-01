@@ -45,9 +45,13 @@ COPY . ./
 COPY --from=node-build /App/src/Microsoft.TryDotNet/wwwroot/api /App/src/Microsoft.TryDotNet/wwwroot/api
 COPY --from=node-build /App/src/Microsoft.TryDotNet/wwwroot/css /App/src/Microsoft.TryDotNet/wwwroot/css
 
-# Publish only what we deploy
+# Publish only what we deploy. Restore again here rather than using --no-restore: packages
+# live in the cache mount, not in the restore layer, so when CI reuses a cached restore layer
+# on a fresh runner the mount is empty and --no-restore fails (e.g. "The runtime pack for
+# Microsoft.NETCore.App.Runtime.Mono.browser-wasm was not downloaded"). With a warm mount
+# this restore is a no-op.
 RUN --mount=type=cache,id=try-nuget,target=/root/.nuget/packages \
-    dotnet publish -c Release --no-restore -o out /App/src/Microsoft.TryDotNet
+    dotnet publish -c Release -o out /App/src/Microsoft.TryDotNet
 
 # Build runtime image
 FROM mcr.microsoft.com/dotnet/sdk:11.0-azurelinux3.0
